@@ -1,0 +1,31 @@
+name: Build X3D APK
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: |
+          npm install
+          npm run build
+          npx cap init "X3D MUSIC PRO" "com.fabarsvd.x3dmusicpro" --web-dir www
+          npx cap add android
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26 android/app/src/main/res/drawable*/ic_launcher*
+          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            mkdir -p android/app/src/main/res/mipmap-$d
+            cp icon.png android/app/src/main/res/mipmap-$d/ic_launcher.png
+            cp icon.png android/app/src/main/res/mipmap-$d/ic_launcher_round.png
+            cp icon.png android/app/src/main/res/mipmap-$d/ic_launcher_foreground.png
+          done
+          cd android && chmod +x gradlew && ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v5
+        with:
+          name: X3D_MUSIC_PRO_APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
