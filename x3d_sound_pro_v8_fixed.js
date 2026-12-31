@@ -317,7 +317,7 @@
       ac = new Ctx({ latencyHint: 'playback' });
       if (ac.state === 'suspended') ac.resume();
 
-      window.X3D_SET_BYPASS = function(byp){ try { if (!srcNode || !ac) return; srcNode.disconnect(); if (byp) { srcNode.connect(ac.destination); } else { srcNode.connect(inNode || preGain || ac.destination); } } catch(e){} };
+      // Живой байпас определён ниже, после сборки всего графа (см. X3D_SET_BYPASS).
 srcNode = ac.createMediaElementSource(audioEl);
 
       preAnalyser = ac.createAnalyser();
@@ -444,6 +444,26 @@ srcNode = ac.createMediaElementSource(audioEl);
       makeupGain = ac.createGain(); makeupGain.gain.value = 1.0;
 
       srcNode.connect(eq60);
+
+      // === Живой байпас без перезагрузки ===
+      // Раньше: несуществующий inNode (ReferenceError в catch) и обратное
+      // подключение только одного узла — DSP умирал до reload. Теперь
+      // переключаем весь список входов, анализатор не рвём никогда.
+      window.X3D_SET_BYPASS = function (byp) {
+        try {
+          if (!srcNode || !ac) return;
+          var inNodes = [preAnalyser, dryGain, subLp, eq60, bassMonoSplit, msSplitL, airBand].filter(Boolean);
+          inNodes.forEach(function (n) { try { srcNode.disconnect(n); } catch (e) {} });
+          try { srcNode.disconnect(ac.destination); } catch (e) {}
+          if (byp) {
+            srcNode.connect(preAnalyser); // анализатор живёт и в байпасе — визуализация работает
+            srcNode.connect(ac.destination);
+          } else {
+            inNodes.forEach(function (n) { srcNode.connect(n); });
+          }
+          window.X3D_DSP_READY = true;
+        } catch (e) {}
+      };
       eq60.connect(eq80);
       eq80.connect(eq100);
       eq100.connect(eq120);
@@ -809,8 +829,11 @@ srcNode = ac.createMediaElementSource(audioEl);
     var isBy = isDirectMode();
     bBy.textContent = isBy ? 'Вывод: Прямой + Бас-карта (Chrome)' : 'Вывод: Студийный DSP (APK / WebAudio)';
     bBy.onclick = function () {
-      localStorage.setItem('x3d_bypass', isBy ? '0' : '1');
-      location.reload();
+      var toByp = !isDirectMode();
+      localStorage.setItem('x3d_bypass', toByp ? '1' : '0');
+      if (!toByp && !window.X3D_DSP_READY) { location.reload(); return; } // граф ещё не построен — пересборка
+      if (window.X3D_SET_BYPASS) window.X3D_SET_BYPASS(toByp);
+      bBy.textContent = toByp ? 'Вывод: Прямой + Бас-карта (Chrome)' : 'Вывод: Студийный DSP (APK / WebAudio)';
     };
     box.appendChild(bBy);
 

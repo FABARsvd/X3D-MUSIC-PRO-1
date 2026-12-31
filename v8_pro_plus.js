@@ -1,6 +1,18 @@
+// =====================================================================
+// v8_pro_plus.js v13 — внешний вид, неон, сердечко
+// v13: убран мёртвый дубль пульса сердечка (scale(NaN)).
+// v12: защита от битого хранилища, убран мёртвый дубль BG_SLEEP (в нём
+// звался несуществующий drawSeek — цикл падал при уходе в фон),
+// сохранение последнего трека передано index.html (x3d_session_v1),
+// кнопку звука создаёт core_fix_v9, добавлена регистрация service worker.
+// =====================================================================
 (function(){
   'use strict';
-  var K='x3d_pro_plus_v1', cfg=Object.assign({txtScale:1,btnScale:1,neonRad:26,neonDens:0.75,neonMode:'rainbow',neonHue:195,heartMode:'accent',heartHue:340},JSON.parse(localStorage.getItem(K)||'{}'));
+  var K='x3d_pro_plus_v1';
+  function pJSON(k,def){
+    try{var v=JSON.parse(localStorage.getItem(k)||'null');return (v&&typeof v==='object')?v:def;}catch(e){return def;}
+  }
+  var cfg=Object.assign({txtScale:1,btnScale:1,neonRad:26,neonDens:0.75,neonMode:'rainbow',neonHue:195,heartMode:'accent',heartHue:340},pJSON(K,{}));
   function save(){localStorage.setItem(K,JSON.stringify(cfg));}
   var st=document.createElement('style');
   st.textContent='svg,svg *{vector-effect:non-scaling-stroke!important;stroke-width:1px!important;} #seekBar{-webkit-appearance:none;appearance:none;height:5px;border-radius:4px;background:rgba(255,255,255,0.12);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,0.18);} #seekBar::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 0 6px #fff,0 0 14px var(--act-col,#00f2fe),0 0 24px var(--act-col,#00f2fe);cursor:pointer;} .x-btn,.j-btn{position:relative;overflow:visible!important;} .x-glow{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;z-index:0;}';
@@ -16,7 +28,7 @@
   }
   var hue=0;
   function tick(){
-    if(window.X3D_BG_SLEEP){setTimeout(function(){requestAnimationFrame(drawSeek);},600);return;} if(window.X3D_BG_SLEEP){setTimeout(function(){requestAnimationFrame(tick);},600);return;} var a0=document.querySelector('audio'),is1=document.body.classList.contains('mode-1px')||localStorage.getItem('x3d_mode')==='1px';
+    if(window.X3D_BG_SLEEP){setTimeout(function(){requestAnimationFrame(tick);},600);return;} var a0=document.querySelector('audio'),is1=document.body.classList.contains('mode-1px')||localStorage.getItem('x3d_mode')==='1px';
     if(is1||(a0&&a0.paused)){setTimeout(function(){requestAnimationFrame(tick);},350);return;}
     hue=(hue+0.7)%360;
     var h=cfg.neonMode==='rainbow'?Math.round(hue):(cfg.neonHue||195);
@@ -24,41 +36,14 @@
     document.querySelectorAll('.x-glow').forEach(function(g){g.style.background=bg;});
     var hb=document.getElementById('btnFav')||document.querySelector('[data-act="fav"]');
     if(hb){
-      var bass=window.X3D_SAMPLE_AUDIO?window.X3D_SAMPLE_AUDIO():0;
-      var sc=1+Math.min(1.0,bass*1.25);
-      hb.style.transform='scale('+sc.toFixed(2)+')';
+      // Пульс сердечка ставит только index.html (с учётом X3D_HEART_CFG);
+      // здесь раньше умножался объект вместо числа — transform был scale(NaN).
       if(cfg.heartMode==='custom')hb.style.color='hsl('+(cfg.heartHue||340)+',100%,60%)';
       else if(cfg.heartMode==='rainbow')hb.style.color='hsl('+Math.round(hue)+',100%,60%)';
     }
     requestAnimationFrame(tick);
   }
   requestAnimationFrame(tick);
-  var SK='x3d_last_play_v1', aud=document.querySelector('audio');
-  if(aud){
-    aud.addEventListener('timeupdate',function(){
-      var tEl=document.getElementById('trTitle'), aEl=document.getElementById('trArtist');
-      localStorage.setItem(SK,JSON.stringify({title:tEl?tEl.textContent:'',artist:aEl?aEl.textContent:'',time:aud.currentTime||0}));
-    });
-    var last=JSON.parse(localStorage.getItem(SK)||'null');
-    if(last&&last.title){
-      var tEl=document.getElementById('trTitle'), aEl=document.getElementById('trArtist');
-      if(tEl)tEl.textContent=last.title; if(aEl)aEl.textContent=(last.artist?last.artist+' • ':'')+'Пауза на '+Math.floor(last.time)+'с (выберите папку)';
-      aud.addEventListener('loadedmetadata',function once(){if(last.time>1&&last.time<aud.duration)aud.currentTime=last.time;aud.removeEventListener('loadedmetadata',once);});
-    }
-  }
-  var sndBox=document.getElementById('proSoundBox')||document.getElementById('drwAudio');
-  if(sndBox){
-    var ab=document.createElement('button'); ab.className='j-btn'; ab.style.cssText='width:100%;margin-bottom:8px;font-weight:700;';
-    var isStd=localStorage.getItem('x3d_sound_bypass')==='1';
-    ab.textContent=isStd?'🔈 Звук: Стандарт Android (Без DSP)':'🔊 Звук: X3D Студия (Активен)';
-    ab.onclick=function(){
-      isStd=!isStd; localStorage.setItem('x3d_sound_bypass',isStd?'1':'0');
-      ab.textContent=isStd?'🔈 Звук: Стандарт Android (Без DSP)':'🔊 Звук: X3D Студия (Активен)';
-      var realBtn=Array.from(sndBox.querySelectorAll('button')).find(function(x){return /Вывод:|Прямой|Студийный/i.test(x.textContent);});
-      if(realBtn)realBtn.click();
-    };
-    sndBox.insertBefore(ab,sndBox.firstChild);
-  }
   var lookBox=document.querySelector('#lookContent .sub-acc-body')||document.getElementById('lookContent');
   if(lookBox){
     var uiRows=[['txtScale','Размер текста (1px)',70,150],['btnScale','Размер кнопок (1px)',70,160],['neonRad','Радиус точечного неона',1,60],['neonDens','Плотность неона',0,100]];
@@ -78,4 +63,11 @@
     document.getElementById('sHHue').oninput=function(){cfg.heartHue=Number(this.value);cfg.heartMode='custom';document.getElementById('bHMode').textContent='🎨 Свой';save();};
   }
   window.addEventListener('resize',applyVisual); applyVisual();
+
+  // Офлайн-кэш: регистрируем service worker (только https или localhost)
+  try {
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+      navigator.serviceWorker.register('sw.js').catch(function(){});
+    }
+  } catch (e) {}
 })();

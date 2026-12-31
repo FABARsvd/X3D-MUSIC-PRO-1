@@ -18,7 +18,7 @@
     if (!openD && (e.key === ' ' || e.key === 'MediaPlayPause')) { e.preventDefault(); var p = document.getElementById('btnPlay'); if (p) p.click(); }
   });
   var K = 'x3d_cube_fx_v8', def = { bassPower: 1.0, sparkPower: 1.0, steamPower: 1.0, ringWidth: 1.0, ringSparkSpread: 1.0, meteorBass: 1.2, ringMode: 'rainbow', ringHue: 195 };
-  var fx = Object.assign({}, def, JSON.parse(localStorage.getItem(K) || '{}'));
+  var fx = Object.assign({}, def, (function(){try{var v=JSON.parse(localStorage.getItem(K) || '{}');return (v&&typeof v==='object')?v:{};}catch(e){return{};}})());
   function applyFx(){
     if (window.Logo3DEngine && window.Logo3DEngine.params) Object.assign(window.Logo3DEngine.params, fx);
     localStorage.setItem(K, JSON.stringify(fx));

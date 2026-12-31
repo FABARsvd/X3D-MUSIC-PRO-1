@@ -1,16 +1,28 @@
 (function(){
   'use strict';
-  var K='x3d_shake_v1', cfg=Object.assign({on:true,sens:0.55},JSON.parse(localStorage.getItem(K)||'{}'));
-  function sv(){localStorage.setItem(K,JSON.stringify(cfg));}
+  var K='x3d_shake_v1';
+  function safeParse(s){ try { var v = JSON.parse(s); return (v && typeof v === 'object') ? v : {}; } catch(e){ return {}; } }
+  var cfg=Object.assign({on:true,sens:0.55},safeParse(localStorage.getItem(K)));
+  function sv(){ try { localStorage.setItem(K,JSON.stringify(cfg)); } catch(e){} }
   var ov=document.createElement('div');
   ov.style.cssText='display:none;position:fixed;inset:0;z-index:9999;background:#000;align-items:flex-end;justify-content:center;padding-bottom:38px;';
   ov.innerHTML='<button id="btnRelaxExit" style="background:transparent;border:none;color:rgba(255,255,255,0.28);font-size:14px;letter-spacing:3px;padding:14px 28px;text-transform:uppercase;">Выход</button>';
   document.body.appendChild(ov);
+  var was1px=false; // был ли режим 1px включён до релакса
   function setRelax(on){
-    document.body.classList.toggle('is-relax',on);
-    if(on)document.body.classList.add('mode-1px');
-    ov.style.display=on?'flex':'none';
-    document.querySelectorAll('.drawer.open').forEach(function(d){d.classList.remove('open');});
+    if(on){
+      was1px=document.body.classList.contains('mode-1px');
+      document.body.classList.add('is-relax');
+      document.body.classList.add('mode-1px');
+      ov.style.display='flex';
+      document.querySelectorAll('.drawer.open').forEach(function(d){d.classList.remove('open');});
+    } else {
+      document.body.classList.remove('is-relax');
+      document.body.classList.remove('mode-1px');
+      if(was1px)document.body.classList.add('mode-1px'); // вернуть то, что было до релакса
+      ov.style.display='none';
+      if(typeof window.X3D_WAKE==='function'){ try{ window.X3D_WAKE(); }catch(e){} }
+    }
   }
   document.getElementById('btnRelaxExit').onclick=function(){setRelax(false);};
   var rBtn=Array.from(document.querySelectorAll('.x-btn')).find(function(b){return /Релакс/i.test(b.textContent);});
