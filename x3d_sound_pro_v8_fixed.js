@@ -317,7 +317,8 @@
       ac = new Ctx({ latencyHint: 'playback' });
       if (ac.state === 'suspended') ac.resume();
 
-      srcNode = ac.createMediaElementSource(audioEl);
+      window.X3D_SET_BYPASS = function(byp){ try { if (!srcNode || !ac) return; srcNode.disconnect(); if (byp) { srcNode.connect(ac.destination); } else { srcNode.connect(inNode || preGain || ac.destination); } } catch(e){} };
+srcNode = ac.createMediaElementSource(audioEl);
 
       preAnalyser = ac.createAnalyser();
       preAnalyser.fftSize = 2048;

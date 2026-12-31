@@ -16,7 +16,7 @@
   }
   var hue=0;
   function tick(){
-    var a0=document.querySelector('audio'),is1=document.body.classList.contains('mode-1px')||localStorage.getItem('x3d_mode')==='1px';
+    if(window.X3D_BG_SLEEP){setTimeout(function(){requestAnimationFrame(drawSeek);},600);return;} if(window.X3D_BG_SLEEP){setTimeout(function(){requestAnimationFrame(tick);},600);return;} var a0=document.querySelector('audio'),is1=document.body.classList.contains('mode-1px')||localStorage.getItem('x3d_mode')==='1px';
     if(is1||(a0&&a0.paused)){setTimeout(function(){requestAnimationFrame(tick);},350);return;}
     hue=(hue+0.7)%360;
     var h=cfg.neonMode==='rainbow'?Math.round(hue):(cfg.neonHue||195);

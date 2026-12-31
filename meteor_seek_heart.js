@@ -9,7 +9,7 @@
     var cv=document.createElement('canvas');cv.style.cssText='position:absolute;left:0;top:50%;transform:translateY(-50%);width:100%;height:26px;pointer-events:none;z-index:2;';
     wrap.insertBefore(cv,sb);var ctx=cv.getContext('2d'),sp=[];
     function drawSeek(){
-      var a0=document.querySelector('audio'),is1=document.body.classList.contains('mode-1px')||document.body.classList.contains('is-relax');
+      if(window.X3D_BG_SLEEP){setTimeout(function(){requestAnimationFrame(drawSeek);},600);return;} var a0=document.querySelector('audio'),is1=document.body.classList.contains('mode-1px')||document.body.classList.contains('is-relax');
       if(is1||(a0&&a0.paused)){setTimeout(function(){requestAnimationFrame(drawSeek);},350);return;}
       var W=cv.width=cv.offsetWidth*2,H=cv.height=52,mx=Number(sb.max)||100,p=mx>0?(Number(sb.value)||0)/mx:0;
       ctx.clearRect(0,0,W,H);var hx=14+p*(W-28),hy=H/2,bass=window.X3D_SAMPLE_AUDIO?window.X3D_SAMPLE_AUDIO():0;
