@@ -1,8 +1,8 @@
 {
   "name": "x3d-music-pro",
-  "version": "8.0.0",
+  "version": "8.1.0",
   "scripts": {
-    "build": "mkdir -p www && cp index.html intro_fx.js logo3d_engine.js studio_pro.js x3d_sound_pro_v8_fixed.js adapt_tv_cube.js manifest.json sw.js icon.png www/"
+    "build": "mkdir -p www && cp index.html intro_fx.js logo3d_engine.js studio_pro.js x3d_sound_pro_v8_fixed.js adapt_tv_cube.js v8_pro_plus.js meteor_seek_heart.js relax_shake_eco.js manifest.json sw.js icon.png www/"
   },
   "dependencies": {
     "@capacitor/android": "^6.0.0",
