@@ -5,7 +5,7 @@
   'use strict';
   var cv = null, ctx = null, W = 360, H = 760, DPR = 2;
   var cfg = {
-    ringMode: 'rainbow', ringHue: 195, bassReact: true, bassPower: 1.0, sparkPower: 1.0, steamPower: 1.0, ringWidth: 1.0, ringSparkSpread: 1.0, meteorBass: 1.2,
+    ringMode: 'rainbow', ringSparkRibbon: true, ringHue: 195, bassReact: true, bassPower: 1.0, sparkPower: 1.0, steamPower: 1.0, ringWidth: 1.0, ringSparkSpread: 1.0, meteorBass: 1.2,
     cubeStyle: '3cm', cubeColorMode: 'google', cubeCustomHue: 210,
     cubeScale: 1.0, opticZoom: 1.0, flyZ: 0.0,
     camYaw: 0.0, camPitch: 0.0, targetYaw: 0.0, targetPitch: 0.0, targetZoom: 1.0, targetFly: 0.0,
