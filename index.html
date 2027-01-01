@@ -391,36 +391,16 @@
   var cv3D = document.getElementById('cv3D');
   var DPR = Math.min(2, window.devicePixelRatio || 1);
 
-  // Разрешение рендера 3D-сцены: auto = как есть, 720p и 360p = маленький
-  // буфер канваса, который CSS растягивает на весь экран. Кнопки, меню и
-  // бегущая строка остаются резкими, нагрузка на GPU падает в 2–4 раза.
+  // Разрешение рендера 3D-сцены: авто (как есть) / 720p / 360p.
+  // Буфер канваса рисуется меньшим, а на экран растягивается CSS-ом
+  // (у .stage-cv уже стоит width/height 100%), поэтому интерфейс,
+  // бегущая строка и меню остаются резкими, а нагрузка на GPU падает.
   var RES_MODES = [['auto', 'Авто'], ['hd', '720p'], ['sd', '360p']];
   var resIdx = 0;
   (function () {
     var saved = x3dSafeGet('x3d_res_v1', 'auto');
     for (var i = 0; i < RES_MODES.length; i++) if (RES_MODES[i][0] === saved) resIdx = i;
   })();
-
-  // Барьер разрешения: нативные дескрипторы канваса. В 720p/360p чужие
-  // присваивания cv3D.width/height (adapt_tv_cube.js, yandex_tv_opt.js и
-  // любые другие скрипты) молча игнорируются — сбить выбранный режим
-  // невозможно. В режиме «Авто» всё проходит как раньше, без ограничений.
-  var cvW = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'width');
-  var cvH = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'height');
-  function setBuf(w, h) {
-    cvW.set.call(cv3D, w);
-    cvH.set.call(cv3D, h);
-  }
-  Object.defineProperty(cv3D, 'width', {
-    configurable: true,
-    get: function () { return cvW.get.call(cv3D); },
-    set: function (v) { if (resIdx === 0) cvW.set.call(cv3D, v); }
-  });
-  Object.defineProperty(cv3D, 'height', {
-    configurable: true,
-    get: function () { return cvH.get.call(cv3D); },
-    set: function (v) { if (resIdx === 0) cvH.set.call(cv3D, v); }
-  });
 
   function expectedDims() {
     var targetH = resIdx === 1 ? 720 : (resIdx === 2 ? 360 : 0);
@@ -431,7 +411,8 @@
 
   function syncCanvas() {
     var d = expectedDims();
-    setBuf(d[0], d[1]);
+    cv3D.width = d[0];
+    cv3D.height = d[1];
   }
 
   function applyRes() {
@@ -448,6 +429,13 @@
   };
 
   window.addEventListener('resize', syncCanvas);
+  // Страховка: adapt_tv_cube.js и yandex_tv_opt.js могут ставить канвасу
+  // собственный размер — раз в секунду возвращаем выбранный режим обратно.
+  setInterval(function () {
+    if (resIdx === 0) return;
+    var d = expectedDims();
+    if (cv3D.width !== d[0] || cv3D.height !== d[1]) syncCanvas();
+  }, 1000);
   syncCanvas();
   applyRes();
   if (window.Logo3DEngine) window.Logo3DEngine.init(cv3D);
@@ -584,7 +572,7 @@
       sTop.style.cssText = 'display:flex;justify-content:space-between;';
       sTop.innerHTML = '<span>Размер 3D-Куба</span><b style="color:var(--act-col);">' + Math.round(lookState.cubeScale * 100) + '%</b>';
       var sRng = document.createElement('input');
-      sRng.type = 'range'; sRng.min = 50; sRng.max = 170; sRng.value = Math.round(lookState.cubeScale * 100);
+      sRng.type = 'range'; sRng.min = 12; sRng.max = 170; sRng.value = Math.round(lookState.cubeScale * 100);
       sRng.style.cssText = 'width:100%;height:3px;accent-color:var(--act-col);';
       sRng.oninput = function () {
         lookState.cubeScale = Number(this.value) / 100;
@@ -1007,10 +995,6 @@
       return;
     }
     requestAnimationFrame(mainLoop);
-    if (resIdx !== 0) {
-      var resDim = expectedDims();
-      if (cv3D.width !== resDim[0] || cv3D.height !== resDim[1]) syncCanvas();
-    }
     if (SCREENS[scrIdx] === '1px') return;
     var paused = !audio.src || audio.paused;
     var t = now * 0.001;
