@@ -421,6 +421,12 @@
     cv3D.style.imageRendering = resIdx === 2 ? 'pixelated' : 'auto';
     try { localStorage.setItem('x3d_res_v1', JSON.stringify(RES_MODES[resIdx][0])); } catch (e) {}
     syncCanvas();
+    // Движок кеширует размер канваса на момент init(), поэтому после смены
+    // буфера перезапускаем его и заново применяем параметры вида.
+    if (window.Logo3DEngine && window.Logo3DEngine.init) {
+      window.Logo3DEngine.init(cv3D);
+      applyLookState();
+    }
   }
 
   document.getElementById('btnRes').onclick = function () {
@@ -428,7 +434,10 @@
     applyRes();
   };
 
-  window.addEventListener('resize', syncCanvas);
+  window.addEventListener('resize', function () {
+    syncCanvas();
+    if (window.Logo3DEngine && window.Logo3DEngine.init) window.Logo3DEngine.init(cv3D);
+  });
   // Страховка: adapt_tv_cube.js и yandex_tv_opt.js могут ставить канвасу
   // собственный размер — раз в секунду возвращаем выбранный режим обратно.
   setInterval(function () {
@@ -572,7 +581,7 @@
       sTop.style.cssText = 'display:flex;justify-content:space-between;';
       sTop.innerHTML = '<span>Размер 3D-Куба</span><b style="color:var(--act-col);">' + Math.round(lookState.cubeScale * 100) + '%</b>';
       var sRng = document.createElement('input');
-      sRng.type = 'range'; sRng.min = 12; sRng.max = 170; sRng.value = Math.round(lookState.cubeScale * 100);
+      sRng.type = 'range'; sRng.min = 50; sRng.max = 170; sRng.value = Math.round(lookState.cubeScale * 100);
       sRng.style.cssText = 'width:100%;height:3px;accent-color:var(--act-col);';
       sRng.oninput = function () {
         lookState.cubeScale = Number(this.value) / 100;
@@ -1002,6 +1011,12 @@
     var hcfg = window.X3D_HEART_CFG;
     var hForce = (hcfg && typeof hcfg.bassForce === 'number') ? hcfg.bassForce : 1;
     if (heartSvg) heartSvg.style.transform = 'scale(' + (1 + live.bass * 0.42 * hForce).toFixed(2) + ')';
+    // Покадровая защита разрешения: если посторонний скрипт вернул свой
+    // размер буфера, чиним его до отрисовки этого же кадра.
+    if (resIdx > 0) {
+      var _d = expectedDims();
+      if (cv3D.width !== _d[0] || cv3D.height !== _d[1]) syncCanvas();
+    }
     if (window.Logo3DEngine) window.Logo3DEngine.render(t, live.bass);
   }
   requestAnimationFrame(mainLoop);
