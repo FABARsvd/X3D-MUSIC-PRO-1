@@ -415,28 +415,40 @@
     cv3D.height = d[1];
   }
 
-  function applyRes() {
+  // Перезапуск движка куба после смены буфера канваса: движок запоминает
+  // размеры при init, поэтому без этого он продолжал рисовать в старый размер.
+  // Всё в try/catch: даже если движок не переживёт перезапуск, интерфейс
+  // и остальной плеер обязаны работать.
+  function safeEngineReinit() {
+    try {
+      if (window.Logo3DEngine && window.Logo3DEngine.init) window.Logo3DEngine.init(cv3D);
+      if (window.X3D_REAPPLY_LOOK) window.X3D_REAPPLY_LOOK();
+    } catch (e) {}
+  }
+
+  function applyRes(reinit) {
     document.getElementById('lblRes').textContent = RES_MODES[resIdx][1];
     // 360p выводим «пиксельным» ретро-стилем вместо мыла
     cv3D.style.imageRendering = resIdx === 2 ? 'pixelated' : 'auto';
     try { localStorage.setItem('x3d_res_v1', JSON.stringify(RES_MODES[resIdx][0])); } catch (e) {}
     syncCanvas();
-    // Движок кеширует размер канваса на момент init(), поэтому после смены
-    // буфера перезапускаем его и заново применяем параметры вида.
-    if (window.Logo3DEngine && window.Logo3DEngine.init) {
-      window.Logo3DEngine.init(cv3D);
-      applyLookState();
-    }
+    if (reinit) safeEngineReinit();
   }
 
   document.getElementById('btnRes').onclick = function () {
     resIdx = (resIdx + 1) % RES_MODES.length;
-    applyRes();
+    applyRes(true);
   };
 
+  // На ресайзе (поворот, смена режима ТВ) движку тоже нужен перезапуск,
+  // иначе он остаётся со старым масштабом. С троттлингом, чтобы не молотить.
+  var resizeTimer = null;
   window.addEventListener('resize', function () {
     syncCanvas();
-    if (window.Logo3DEngine && window.Logo3DEngine.init) window.Logo3DEngine.init(cv3D);
+    if (resIdx !== 0 && !resizeTimer) resizeTimer = setTimeout(function () {
+      resizeTimer = null;
+      safeEngineReinit();
+    }, 300);
   });
   // Страховка: adapt_tv_cube.js и yandex_tv_opt.js могут ставить канвасу
   // собственный размер — раз в секунду возвращаем выбранный режим обратно.
@@ -446,7 +458,7 @@
     if (cv3D.width !== d[0] || cv3D.height !== d[1]) syncCanvas();
   }, 1000);
   syncCanvas();
-  applyRes();
+  applyRes(false);
   if (window.Logo3DEngine) window.Logo3DEngine.init(cv3D);
 
   function applyScreen() {
@@ -481,15 +493,19 @@
     document.documentElement.style.setProperty('--act-col', lookState.accent);
     document.documentElement.style.setProperty('--x-brd', lookState.neon);
     document.documentElement.style.setProperty('--menu-alpha', lookState.alpha);
-    if (window.Logo3DEngine && window.Logo3DEngine.params) {
-      window.Logo3DEngine.params.cubeScale = lookState.cubeScale;
-      window.Logo3DEngine.params.cubeStyle = lookState.cubeStyle;
-      window.Logo3DEngine.params.bassReact = lookState.bassReact;
-      window.Logo3DEngine.setCubeColor(lookState.cubeMode, lookState.accent);
-      window.Logo3DEngine.setColor(lookState.ringMode, lookState.neon);
-    }
+    try {
+      if (window.Logo3DEngine && window.Logo3DEngine.params) {
+        window.Logo3DEngine.params.cubeScale = lookState.cubeScale;
+        window.Logo3DEngine.params.cubeStyle = lookState.cubeStyle;
+        window.Logo3DEngine.params.bassReact = lookState.bassReact;
+        window.Logo3DEngine.setCubeColor(lookState.cubeMode, lookState.accent);
+        window.Logo3DEngine.setColor(lookState.ringMode, lookState.neon);
+      }
+    } catch (e) {}
     try { localStorage.setItem('x3d_look_v81', JSON.stringify(lookState)); } catch (e) {}
   }
+  // Хук для safeEngineReinit: после перезапуска движка вернуть настройки куба
+  window.X3D_REAPPLY_LOOK = applyLookState;
 
   function buildLookMenu() {
     var host = document.getElementById('lookContent');
@@ -581,7 +597,7 @@
       sTop.style.cssText = 'display:flex;justify-content:space-between;';
       sTop.innerHTML = '<span>Размер 3D-Куба</span><b style="color:var(--act-col);">' + Math.round(lookState.cubeScale * 100) + '%</b>';
       var sRng = document.createElement('input');
-      sRng.type = 'range'; sRng.min = 50; sRng.max = 170; sRng.value = Math.round(lookState.cubeScale * 100);
+      sRng.type = 'range'; sRng.min = 12; sRng.max = 170; sRng.value = Math.round(lookState.cubeScale * 100);
       sRng.style.cssText = 'width:100%;height:3px;accent-color:var(--act-col);';
       sRng.oninput = function () {
         lookState.cubeScale = Number(this.value) / 100;
@@ -1005,18 +1021,24 @@
     }
     requestAnimationFrame(mainLoop);
     if (SCREENS[scrIdx] === '1px') return;
+    // Покадровая страховка: adapt_tv_cube.js/yandex_tv_opt.js сбили размер —
+    // возвращаем выбранный режим до отрисовки, чтобы кадр не мигал чужим размером
+    if (resIdx !== 0) {
+      var gd = expectedDims();
+      if (cv3D.width !== gd[0] || cv3D.height !== gd[1]) {
+        if (!mainLoop._lastFix || now - mainLoop._lastFix > 500) {
+          mainLoop._lastFix = now;
+          cv3D.width = gd[0]; cv3D.height = gd[1];
+          safeEngineReinit();
+        }
+      }
+    }
     var paused = !audio.src || audio.paused;
     var t = now * 0.001;
     var live = (!paused && window.X3D_SAMPLE_AUDIO) ? window.X3D_SAMPLE_AUDIO() : { bass: 0, highs: 0, domHz: 0 };
     var hcfg = window.X3D_HEART_CFG;
     var hForce = (hcfg && typeof hcfg.bassForce === 'number') ? hcfg.bassForce : 1;
     if (heartSvg) heartSvg.style.transform = 'scale(' + (1 + live.bass * 0.42 * hForce).toFixed(2) + ')';
-    // Покадровая защита разрешения: если посторонний скрипт вернул свой
-    // размер буфера, чиним его до отрисовки этого же кадра.
-    if (resIdx > 0) {
-      var _d = expectedDims();
-      if (cv3D.width !== _d[0] || cv3D.height !== _d[1]) syncCanvas();
-    }
     if (window.Logo3DEngine) window.Logo3DEngine.render(t, live.bass);
   }
   requestAnimationFrame(mainLoop);
